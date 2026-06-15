@@ -1,13 +1,13 @@
 # claude-overlay
 
-Share your Claude Code sessions. Two formats: a portrait
-story card and a landscape footer strip — one terracotta route line
-(cumulative output tokens over the session), three quiet stats.
+Share your Claude Code sessions as a portrait story card or a landscape footer
+strip — one terracotta route line (cumulative output tokens over the session)
+and three quiet stats.
 
 No dependencies beyond Python 3 (preinstalled on macOS). Optional:
 `pip3 install qrcode` for terminal QR codes.
 
-## For users: install as a Claude Code plugin
+## Install (Claude Code plugin)
 
 This repo is a Claude Code plugin (see `.claude-plugin/plugin.json`). Once
 published to a marketplace:
@@ -20,80 +20,45 @@ published to a marketplace:
 Then, inside any session:
 
 ```
-/overlay
+/claude-overlay:qr
 ```
 
 Claude runs the generator for **today's activity** — every Claude Code session
 in the current day, summed — and prints a scannable QR code in the terminal.
 Scan it with your phone (same Wi-Fi network) to open a share page with the
-story card — press and hold the image and tap Save to Photos. A temporary local
-server makes it available for 5 minutes, no upload involved. Nothing is opened
-automatically in the browser.
+story card; press and hold the image and tap Save to Photos. A temporary local
+server makes it available for 5 minutes — no upload involved, and nothing opens
+in the browser automatically.
 
 A "day" runs from **4am to 4am** local time, so a late-night session that
 crosses midnight still counts toward the day it started in. (Want a single
 session instead? `python3 overlay.py --session <id>`.)
 
-**`/overlay` uses zero model tokens.** A `UserPromptSubmit` hook intercepts
-the command before it reaches Claude, runs `overlay.py` locally, prints the
-QR in your terminal, and skips the model turn — so it still works when
-you've hit your session usage limit.
+**`/claude-overlay:qr` uses zero model tokens.** A `UserPromptSubmit` hook
+intercepts the command before it reaches Claude, runs `overlay.py` locally,
+prints the QR in your terminal, and skips the model turn — so it still works
+when you've hit your session usage limit.
 
-Fallback if the hook isn't loaded (run directly, also zero tokens):
-
-```bash
-python3 overlay.py --export --qr
-```
-
-Or in Claude Code bash mode: `!python3 overlay.py --export --qr`
-
-Check limit status: `python3 overlay.py --rate-status`
-
-To test the plugin locally without a marketplace:
+Fallback if the hook isn't loaded (also zero tokens):
 
 ```bash
-./scripts/dev-claude.sh
-```
-
-That runs `claude --plugin-dir` pointed at this repo. Local `--plugin-dir`
-copies **override** the installed marketplace version for the same plugin
-name, so edits here take effect on the next Claude restart (no `/plugin update`
-needed). Use `./scripts/test-hooks.sh` to smoke-test hooks without a session.
-
-**Local dev loop**
-
-1. Edit plugin files in this repo.
-2. `./scripts/test-hooks.sh` — pipes fake hook JSON to `prompt_submit.py` and
-   `run_session_end.sh` (writes to `~/.claude/claude-overlay-session-end.log`).
-3. `./scripts/dev-claude.sh` — interactive Claude with the local plugin.
-4. In Claude: `/hooks` → confirm `SessionEnd` lists `claude-overlay`.
-5. Run `/overlay` or `/exit`; tail the log:
-
-   ```bash
-   tail -f ~/.claude/claude-overlay-session-end.log
-   ```
-
-6. Optional debug: `CLAUDE_CODE_DEBUG=1 ./scripts/dev-claude.sh --debug hooks`
-
-Or manually:
-
-```bash
-claude --plugin-dir /path/to/claude-overlay
+python3 overlay.py --export --qr     # or, in Claude Code bash mode: !python3 overlay.py --export --qr
+python3 overlay.py --rate-status     # check limit status
 ```
 
 ### Share card when you exit (zero tokens)
 
-When a session ends (`/exit`, closing the terminal, etc.), a `SessionEnd`
-hook runs `overlay.py --qr` and prints stats, the Story path, and a scannable
-QR to your terminal. The QR opens the story card only. Nothing opens in the
-browser. If the ending session has no output yet, it falls back to your most
-recent session in the same project.
+When a session ends (`/exit`, closing the terminal, etc.), a `SessionEnd` hook
+runs `overlay.py --qr` and prints stats, the Story path, and a scannable QR to
+your terminal. The QR opens the story card only; nothing opens in the browser.
+If the ending session has no output yet, it falls back to your most recent
+session in the same project.
 
-**Troubleshooting:** Plugin `SessionEnd` hooks are limited to a ~1.5s budget by
-Claude Code, so this hook detaches the export and writes the QR directly to
-your terminal (`/dev/tty`) after exit. If you still see nothing, restart Claude
-Code after `/plugin update` (hooks reload on restart), then exit with `/exit`.
-Closing the terminal window can kill the hook before the QR finishes.
+**Troubleshooting:** Plugin `SessionEnd` hooks have a ~1.5s budget, so this hook
+detaches the export and writes the QR directly to your terminal (`/dev/tty`)
+after exit. If you see nothing, restart Claude Code after `/plugin update`
+(hooks reload on restart), then exit with `/exit`. Closing the terminal window
+can kill the hook before the QR finishes.
 
 ## Quick start (script, no plugin)
 
@@ -173,3 +138,31 @@ Snapshots are cumulative, so even a single one fixes up the totals.
 | Output tokens | transcript usage (deduped by request) | — |
 | Cost | statusline `cost.total_cost_usd` | omitted (shows tokens) |
 | Prompts / tool calls / elapsed | transcript JSONL | — |
+
+## Development
+
+Test the plugin locally without a marketplace:
+
+```bash
+./scripts/dev-claude.sh
+```
+
+That runs `claude --plugin-dir` pointed at this repo. Local `--plugin-dir`
+copies **override** the installed marketplace version for the same plugin name,
+so edits here take effect on the next Claude restart (no `/plugin update`
+needed).
+
+**Local dev loop**
+
+1. Edit plugin files in this repo.
+2. `./scripts/test-hooks.sh` — pipes fake hook JSON to `prompt_submit.py` and
+   `run_session_end.sh` (writes to `~/.claude/claude-overlay-session-end.log`).
+3. `./scripts/dev-claude.sh` — interactive Claude with the local plugin.
+4. In Claude: `/hooks` → confirm `SessionEnd` lists `claude-overlay`.
+5. Run `/claude-overlay:qr` or `/exit`; tail the log:
+
+   ```bash
+   tail -f ~/.claude/claude-overlay-session-end.log
+   ```
+
+6. Optional debug: `CLAUDE_CODE_DEBUG=1 ./scripts/dev-claude.sh --debug hooks`
